@@ -30,7 +30,78 @@ Class cequipoDataDictionary is a DataDictionary
         // Campos NOT NULL de la BD
         Set Field_Option Field equipo.Nombre DD_REQUIRED to True
         Set Field_Option Field equipo.LigaID DD_REQUIRED to True
-
     End_Procedure
+
+    Function Validate_Save Returns Integer
+        Integer iRetVal iNuevaLigaID iEquipoID iMaxEquipos iContador
+        Boolean bHasRecord bFound bRestored
+        RowID riEquipoActual
+
+        Forward Get Validate_Save to iRetVal
+        If (iRetVal <> 0) Begin
+            Function_Return iRetVal
+        End
+
+        Get HasRecord to bHasRecord
+        Get Field_Current_Value Field equipo.ID to iEquipoID
+
+        // Obtenemos la liga destino (desde el DD padre 'liga' o desde el campo LigaID)
+        Move liga.ID to iNuevaLigaID
+        If (iNuevaLigaID <= 0) Begin
+            Get Field_Current_Value Field equipo.LigaID to iNuevaLigaID
+        End
+
+        If (iNuevaLigaID <= 0) Begin
+            Function_Return 0
+        End
+
+        // Aseguramos que el registro de 'liga' cargado corresponde a la liga destino
+        If (liga.ID <> iNuevaLigaID) Begin
+            Clear liga
+            Move iNuevaLigaID to liga.ID
+            Find eq liga by Index.1
+            If (not(Found)) Begin
+                Function_Return 0
+            End
+        End
+
+        Move liga.EquiposMax to iMaxEquipos
+
+        // Guardamos el RowId actual para no corromper el búfer de 'equipo'
+        Move (GetRowId(equipo.File_Number)) to riEquipoActual
+        Move 0 to iContador
+
+        // Contamos los demás equipos que ya están en la liga destino
+        Clear equipo
+        Move 0 to equipo.ID
+        Find ge equipo by Index.1
+        Move (Found) to bFound
+
+        While (bFound)
+            If (equipo.LigaID = iNuevaLigaID and equipo.ID <> iEquipoID) Begin
+                Increment iContador
+            End
+
+            Find gt equipo by Index.1
+            Move (Found) to bFound
+        Loop
+
+        // Restauramos el registro original de 'equipo'
+        If (bHasRecord and not(IsNullRowId(riEquipoActual))) Begin
+            Move (FindByRowId(equipo.File_Number, riEquipoActual)) to bRestored
+        End
+        Else Begin
+            Clear equipo
+        End
+
+        // Si ya se alcanzó o superó EquiposMax, bloqueamos el guardado
+        If (iContador >= iMaxEquipos) Begin
+            Send UserError ("No se puede asignar el equipo a la liga " + Trim(liga.Nombre) + ;
+                " porque ya ha alcanzado el máximo de equipos permitido (" + String(iMaxEquipos) + ").") "Límite de equipos alcanzado"
+            Function_Return 1
+        End
+
+        Function_Return 0
+    End_Function
 
 End_Class

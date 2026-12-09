@@ -8,6 +8,7 @@ Use cWebForm.pkg
 Use cWebMenuGroup.pkg
 Use cWebMenuItem.pkg
 Use cWebButton.pkg
+Use cWebCombo.pkg
 Use sql.pkg
 
 Use cligaDataDictionary.dd
@@ -84,14 +85,13 @@ Object oZoomEntrenador is a cWebView
             End_Procedure
         End_Object
 
-        Object oentrenador_Nacionalidad is a cWebForm
-            Entry_Item entrenador.Nacionalidad
+        Object oentrenador_Nacionalidad is a cWebCombo
             Set piColumnSpan to 6
             Set piColumnIndex to 6
-            Set peLabelPosition to lpTop
             Set psLabel to "Nacionalidad"
             Set psCSSClass to "CampoBlanco"
-        End_Object
+          Entry_Item entrenador.Nacionalidad
+       End_Object
 
         Object oDespedirBtn is a cWebButton
          Set piColumnSpan to 3
