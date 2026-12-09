@@ -3,18 +3,37 @@
 Open entrenador
 Open equipo
 
+Object oEntrenadorNacionalidad_VT is a CodeValidationTable
+    Set Type_Value to "NAC"
+    Set Allow_Blank_State to True
+End_Object
+
 Class centrenadorDataDictionary is a DataDictionary
     
     Procedure Construct_Object
         Forward Send Construct_Object
         Set Main_File to entrenador.File_Number
+        
+        Set Field_Value_Table Field entrenador.Nacionalidad to oEntrenadorNacionalidad_VT
 
         Set Add_Server_File to equipo.File_Number
+        Set ParentNullAllowed equipo.File_Number to True
 
         Set Foreign_Field_Option DD_KEYFIELD DD_NOPUT to True
         Set Foreign_Field_Option DD_KEYFIELD DD_FINDREQ to True
         Set Foreign_Field_Option DD_INDEXFIELD DD_NOPUT to True
         Set Foreign_Field_Option DD_DEFAULT DD_DISPLAYONLY to True
+
+        // Proteger PK
+        Set Key_Field_State Field entrenador.ID to True
+
+        // Impedir modificación de nombre y apellido
+        Set Field_Option Field entrenador.Nombre DD_NOPUT to True
+        Set Field_Option Field entrenador.Apellido DD_NOPUT to True
+
+        // Campos NOT NULL de la BD (EquipoID debe permitir NULL para 'Despedir')
+        Set Field_Option Field entrenador.Nombre DD_REQUIRED to True
+        Set Field_Option Field entrenador.Apellido DD_REQUIRED to True
 
     End_Procedure
 

@@ -7,6 +7,9 @@ Use cWebPanel.pkg
 Use cWebForm.pkg 
 Use cWebMenuGroup.pkg
 Use cWebMenuItem.pkg
+Use cWebButton.pkg
+Use cWebCombo.pkg
+Use sql.pkg
 
 Use cligaDataDictionary.dd
 Use cequipoDataDictionary.dd
@@ -82,14 +85,57 @@ Object oZoomEntrenador is a cWebView
             End_Procedure
         End_Object
 
-        Object oentrenador_Nacionalidad is a cWebForm
-            Entry_Item entrenador.Nacionalidad
+        Object oentrenador_Nacionalidad is a cWebCombo
             Set piColumnSpan to 6
             Set piColumnIndex to 6
-            Set peLabelPosition to lpTop
             Set psLabel to "Nacionalidad"
             Set psCSSClass to "CampoBlanco"
-        End_Object
+          Entry_Item entrenador.Nacionalidad
+       End_Object
+
+        Object oDespedirBtn is a cWebButton
+         Set piColumnSpan to 3
+         Set piColumnIndex to 0
+         Set psCaption to "Despedir"
+
+         Procedure OnClick
+             Boolean bHasRecord bHasEquipo bError
+             Integer iEntrenadorID iEquipoID
+             RowID riEntrenador
+             Handle hoSQLMngr hdbc hstmt
+
+             Get HasRecord of oentrenador_DD to bHasRecord
+             Get HasRecord of oequipo_DD to bHasEquipo
+             Get Field_Current_Value of oentrenador_DD Field entrenador.ID to iEntrenadorID
+             Get Field_Current_Value of oentrenador_DD Field entrenador.EquipoID to iEquipoID
+             Get CurrentRowId of oentrenador_DD to riEntrenador
+
+             If (bHasRecord and iEntrenadorID > 0 and (bHasEquipo or iEquipoID > 0)) Begin
+                 Move True to bError
+                 Get Create (RefClass(cSQLHandleManager)) to hoSQLMngr
+                 Get SQLFileConnect of hoSQLMngr entrenador.File_Number to hdbc
+
+                 If (hdbc <> 0) Begin
+                     Get SQLOpen of hdbc to hstmt
+                     If (hstmt <> 0) Begin
+                         Move False to Err
+                         Send SQLExecDirect of hstmt ("UPDATE entrenador SET EquipoID = NULL WHERE ID = " + String(iEntrenadorID))
+                         Move (Err) to bError
+                         Send SQLClose of hstmt
+                     End
+                     Send SQLDisconnect of hdbc
+                 End
+                 Send Destroy of hoSQLMngr
+
+                 If (not(bError)) Begin
+                     // Recargar el registro desde MySQL para refrescar Equipo y ocultar el botón
+                     Send Clear_All of oentrenador_DD
+                     Send FindByRowId of oentrenador_DD entrenador.File_Number riEntrenador
+                     Send SetActionButtons
+                 End
+             End
+         End_Procedure
+     End_Object
     End_Object 
 
     Object oActionGroup is a cWebMenuGroup
@@ -201,21 +247,26 @@ Object oZoomEntrenador is a cWebView
     Procedure OnChangeRecord Handle hoServer
         Forward Send OnChangeRecord hoServer
         Send UpdateViewCaption
+        Send SetActionButtons
     End_Procedure
 
     Procedure SetActionButtons
         tWebNavigateData NavigateData
-        Boolean bHasRecord
+        Boolean bHasRecord bHasEquipo
+        Integer iEquipoID
         Handle hoDD
 
         Get Server to hoDD
         Get GetNavigateData to NavigateData
         Get HasRecord of hoDD to bHasRecord
+        Get HasRecord of oequipo_DD to bHasEquipo
+        Get Field_Current_Value of oentrenador_DD Field entrenador.EquipoID to iEquipoID
 
         WebSet pbRender of oEditBtn to False
         WebSet pbRender of oSaveBtn to False
         WebSet pbRender of oCancelChangesBtn to False
         WebSet pbRender of oDeleteBtn to False
+        WebSet pbRender of oDespedirBtn to (bHasRecord and (bHasEquipo or iEquipoID > 0))
 
         If (NavigateData.bReadOnly) Begin
             WebSet pbRender of oEditBtn to True
