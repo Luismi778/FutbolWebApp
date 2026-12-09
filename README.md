@@ -20,6 +20,15 @@ Aplicación web de gestión deportiva desarrollada en **DataFlex (WebApp Drilldo
 * **Carga automática de posiciones** en `ZoomJugador` consultando la tabla intermedia `jugadorposicion`.
 * **Arquitectura limpia de objetos web** usando `Register_Object` en lugar de inclusiones cruzadas `Use *.wo`, y `.gitignore` configurado para excluir binarios, cachés y sesiones locales de DataFlex.
 
+### Sprint 4 — Control de datos y validaciones (DD1)
+* **Protección de claves y campos en Data Dictionaries:**
+  * Claves primarias protegidas mediante `Key_Field_State`.
+  * Bloqueo de edición en campos `Nombre` (y `Apellido`) mediante `DD_NOPUT`.
+  * Marcado de campos obligatorios (`DD_REQUIRED`) según las restricciones `NOT NULL` de la base de datos.
+* **Desvinculación de entrenadores (`NULL`):** botón **Despedir** en `ZoomEntrenador` para dejar al entrenador sin equipo asignado.
+* **Validación de nacionalidades:** integración de las 19 nacionalidades actuales en `CodeMast` / `CodeType` (`NAC`), enlazadas mediante desplegables `cWebCombo` en `ZoomEntrenador` y `ZoomJugador`.
+* **Control de límite de equipos por liga (`MAXLIGAS`):** validación en `cequipoDataDictionary.dd` (`Validate_Save`) para impedir asignar o cambiar un equipo a una liga que ya ha alcanzado su máximo (`liga.EquiposMax`).
+
 ## Estructura del proyecto
 * `AppSrc/` — Vistas web (`.wo`) y punto de entrada (`WebApp.src`).
 * `DDSrc/` — Data Dictionaries (`.dd`) y definiciones de tablas (`.fd`).
