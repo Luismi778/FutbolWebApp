@@ -29,6 +29,16 @@ Aplicación web de gestión deportiva desarrollada en **DataFlex (WebApp Drilldo
 * **Validación de nacionalidades:** integración de las 19 nacionalidades actuales en `CodeMast` / `CodeType` (`NAC`), enlazadas mediante desplegables `cWebCombo` en `ZoomEntrenador` y `ZoomJugador`.
 * **Control de límite de equipos por liga (`MAXLIGAS`):** validación en `cequipoDataDictionary.dd` (`Validate_Save`) para impedir asignar o cambiar un equipo a una liga que ya ha alcanzado su máximo (`liga.EquiposMax`).
 
+### Sprint 5 — Gestión de posiciones por jugador (`JugadorPosición`)
+* **Vista de detalle (`ZoomJugador`):**
+  * Botón **Editar Posiciones** con navegación *drilldown* hacia `SelectJugadorPosicion`.
+  * Lista embebida (`cWebList`) debajo del botón mostrando las posiciones asignadas al jugador actual.
+* **Vista de asignación múltiple (`SelectJugadorPosicion`):**
+  * Doble lista (`Todas las posiciones` y `Posiciones del jugador`) cargadas mediante `OnManualLoadData` para evitar errores de caché al refrescar tras eliminar registros.
+  * Botón **Añadir posición** con validación previa para impedir duplicados en la tabla intermedia `jugadorposicion`.
+  * Botón **Borrar posición** para desvincular la posición seleccionada del jugador.
+* **Integración en `WebApp.src`:** vista registrada en la aplicación y accesible únicamente desde `ZoomJugador` (oculta del menú lateral principal).
+
 ## Estructura del proyecto
 * `AppSrc/` — Vistas web (`.wo`) y punto de entrada (`WebApp.src`).
 * `DDSrc/` — Data Dictionaries (`.dd`) y definiciones de tablas (`.fd`).
