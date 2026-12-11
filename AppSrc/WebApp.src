@@ -66,16 +66,15 @@ Object oWebApp is a cWebApp
                         End_Procedure
                     End_Object
 
-                   Object oSelectEquipo_itm is a cWebMenuItem
-                      Set psCaption to "Equipos"
-                      WebRegisterPath ntNavigateBegin oSelectEquipo
+                    Object oSelectEquipo_itm is a cWebMenuItem
+                        Set psCaption to "Equipos"
+                        WebRegisterPath ntNavigateBegin oSelectEquipo
     
-                      Procedure OnClick
-                        Forward Send OnClick
-                        Send NavigatePath
-                    End_Procedure
-                 End_Object
-                    
+                        Procedure OnClick
+                            Forward Send OnClick
+                            Send NavigatePath
+                        End_Procedure
+                    End_Object
                     
                     Object oSelectJugador_itm is a cWebMenuItem
                         Set psCaption to "Jugadores"
@@ -86,7 +85,6 @@ Object oWebApp is a cWebApp
                             Send NavigatePath
                         End_Procedure
                     End_Object
-                    
 
                     Object oSelectEntrenador_itm is a cWebMenuItem
                         Set psCaption to "Entrenadores"
@@ -106,7 +104,7 @@ Object oWebApp is a cWebApp
 
                         Procedure OnClick
                             Forward Send OnClick
-                                Send NavigatePath
+                            Send NavigatePath
                         End_Procedure
                     End_Object
                 End_Object
@@ -186,7 +184,6 @@ Object oWebApp is a cWebApp
 
     End_Object    
 
-
     Use SessionManager.wo
     Use Login.wo
     Use WebResourceManager.wo
@@ -203,6 +200,7 @@ Object oWebApp is a cWebApp
     Use SelectJugador.wo
 
     Use Dashboard.wo
+    Use SelectJugadorPosicion.wo
     
     Set phoDefaultView to oDashboard
 End_Object
