@@ -2,6 +2,7 @@
 // ZoomJugador
 //
 
+Use cWebCombo.pkg
 Use cWebView.pkg
 Use cWebPanel.pkg
 Use cWebMenuGroup.pkg
@@ -111,7 +112,7 @@ Object oZoomJugador is a cWebView
             End_Procedure
         End_Object
 
-        Object ojugadorNacionalidad is a cWebForm
+        Object ojugadorNacionalidad is a cWebCombo
             Entry_Item jugador.Nacionalidad
             Set piColumnSpan to 6
             Set piColumnIndex to 6
@@ -278,6 +279,7 @@ Object oZoomJugador is a cWebView
         End
 
         Clear jugadorposicion
+        Move 0 to jugadorposicion.ID
         Find ge jugadorposicion by Index.1
         Move (Found) to bFound
 
