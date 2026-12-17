@@ -39,6 +39,13 @@ Aplicación web de gestión deportiva desarrollada en **DataFlex (WebApp Drilldo
   * Botón **Borrar posición** para desvincular la posición seleccionada del jugador.
 * **Integración en `WebApp.src`:** vista registrada en la aplicación y accesible únicamente desde `ZoomJugador` (oculta del menú lateral principal).
 
+### Sprint 6 – Filtros avanzados (En progreso)
+* **Filtros combinados en `SelectJugador` y `SelectEntrenador`:**
+  * Desplegables `cWebCombo` de **Nacionalidad**, **Equipo** y **Liga** con carga mediante `OnFill` y recarga dinámica en `OnChange`.
+  * Restricciones (`OnConstrain`) repartidas entre el Data Dictionary principal y `oequipo_DD` para evitar errores de filtrado en tablas relacionadas.
+  * Refresco limpio de la lista mediante `AplicarFiltros` (`Rebuild_Constraints`, `Clear_All` y `MovetoFirstRow`) para evitar registros previos pegados en el búfer.
+* **Pendiente:** carpetas `blanco` y `negro` junto con la vista `SubirFiles.wo` para subida de archivos `.pdf` (botón y áreas *drag & drop*).
+
 ## Estructura del proyecto
 * `AppSrc/` — Vistas web (`.wo`) y punto de entrada (`WebApp.src`).
 * `DDSrc/` — Data Dictionaries (`.dd`) y definiciones de tablas (`.fd`).
