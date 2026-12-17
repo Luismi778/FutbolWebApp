@@ -5,6 +5,7 @@
 Register_Object oZoomJugador
 
 Use cWebView.pkg
+Use cWebCombo.pkg
 Use cWebList.pkg
 Use cWebMenuGroup.pkg
 Use cWebMenuItem.pkg
@@ -25,11 +26,27 @@ Object oSelectJugador is a cWebView
     Set pbShowCaption to False
     Set piMaxWidth to 1024
 
+    // Propiedades para almacenar los filtros activos
+    Property String  psFiltroNacionalidad ""
+    Property Integer piFiltroEquipoID     0
+    Property Integer piFiltroLigaID       0
+
+    Register_Procedure AplicarFiltros
+
     Object oliga_DD is a cligaDataDictionary
     End_Object 
 
     Object oequipo_DD is a cequipoDataDictionary
         Set DDO_Server to oliga_DD
+
+        Procedure OnConstrain
+            Integer iLigaID
+            Get piFiltroLigaID to iLigaID
+
+            If (iLigaID > 0) Begin
+                Constrain equipo.LigaID eq iLigaID
+            End
+        End_Procedure
     End_Object 
 
     Object oposicion_DD is a cposicionDataDictionary
@@ -41,11 +58,115 @@ Object oSelectJugador is a cWebView
 
     Object ojugador_DD is a cjugadorDataDictionary
         Set DDO_Server to oequipo_DD
+
+        Procedure OnConstrain
+            String  sNac
+            Integer iEquipoID
+
+            Get psFiltroNacionalidad to sNac
+            Get piFiltroEquipoID     to iEquipoID
+
+            If (sNac <> "") Begin
+                Constrain jugador.Nacionalidad eq sNac
+            End
+
+            If (iEquipoID > 0) Begin
+                Constrain jugador.EquipoID eq iEquipoID
+            End
+        End_Procedure
     End_Object 
 
     Set Main_DD to ojugador_DD
     Set Server  to ojugador_DD
 
+    // Los 3 filtros directamente dentro de oSelectJugador (sin cWebPanel)
+    Object oFiltroNacionalidad is a cWebCombo
+        Set piColumnSpan to 4
+        Set piColumnIndex to 0
+        Set peLabelPosition to lpTop
+        Set psLabel to "Nacionalidad"
+        Set pbServerOnChange to True
+        Set pbAddEmptyItem to True
+        Set psEmptyItemDescription to "Todas"
+
+        Procedure OnFill
+            Boolean bFound
+
+            Clear CodeMast
+            Move "NAC" to CodeMast.Type
+            Find ge CodeMast by Index.1
+            Move (Found) to bFound
+
+            While (bFound and Trim(CodeMast.Type) = "NAC")
+                Send AddComboItem (Trim(CodeMast.Code)) (Trim(CodeMast.Description))
+                Find gt CodeMast by Index.1
+                Move (Found) to bFound
+            Loop
+        End_Procedure
+
+        Procedure OnChange String sNewValue String sOldValue
+            Set psFiltroNacionalidad to (Trim(sNewValue))
+            Delegate Send AplicarFiltros
+        End_Procedure
+    End_Object
+
+    Object oFiltroEquipo is a cWebCombo
+        Set piColumnSpan to 4
+        Set piColumnIndex to 4
+        Set peLabelPosition to lpTop
+        Set psLabel to "Equipo"
+        Set pbServerOnChange to True
+        Set pbAddEmptyItem to True
+        Set psEmptyItemDescription to "Todos"
+
+        Procedure OnFill
+            Boolean bFound
+
+            Clear equipo
+            Find ge equipo by Index.1
+            Move (Found) to bFound
+
+            While (bFound)
+                Send AddComboItem (String(equipo.ID)) (Trim(equipo.Nombre))
+                Find gt equipo by Index.1
+                Move (Found) to bFound
+            Loop
+        End_Procedure
+
+        Procedure OnChange String sNewValue String sOldValue
+            Set piFiltroEquipoID to (Integer(sNewValue))
+            Delegate Send AplicarFiltros
+        End_Procedure
+    End_Object
+
+    Object oFiltroLiga is a cWebCombo
+        Set piColumnSpan to 4
+        Set piColumnIndex to 8
+        Set peLabelPosition to lpTop
+        Set psLabel to "Liga"
+        Set pbServerOnChange to True
+        Set pbAddEmptyItem to True
+        Set psEmptyItemDescription to "Todas"
+
+        Procedure OnFill
+            Boolean bFound
+
+            Clear liga
+            Find ge liga by Index.1
+            Move (Found) to bFound
+
+            While (bFound)
+                Send AddComboItem (String(liga.ID)) (Trim(liga.Nombre))
+                Find gt liga by Index.1
+                Move (Found) to bFound
+            Loop
+        End_Procedure
+
+        Procedure OnChange String sNewValue String sOldValue
+            Set piFiltroLigaID to (Integer(sNewValue))
+            Delegate Send AplicarFiltros
+        End_Procedure
+    End_Object
 
     Object oList is a cWebList
         Set piColumnSpan to 0
@@ -162,7 +283,20 @@ Object oSelectJugador is a cWebView
         End_Object
 
     End_Object 
-    
+
+    Procedure AplicarFiltros
+        Send Rebuild_Constraints of oequipo_DD
+        Send Rebuild_Constraints of ojugador_DD
+        Send Clear_All of ojugador_DD
+        Send MovetoFirstRow of oList
+    End_Procedure
+
+    Procedure OnShow
+        Forward Send OnShow
+        Send Refill of oFiltroNacionalidad
+        Send Refill of oFiltroEquipo
+        Send Refill of oFiltroLiga
+    End_Procedure
     
     // =========================================================================
     // RESPUESTA SPRINT 2 - PREGUNTA 1:
