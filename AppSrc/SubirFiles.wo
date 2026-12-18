@@ -1,0 +1,148 @@
+﻿// C:\DataFlex Projects\FutbolWebApp\AppSrc\SubirFiles.wo
+// SubirFiles
+
+Use cWebView.pkg
+Use cWebPanel.pkg
+Use cWebGroup.pkg
+Use cWebLabel.pkg
+Use cWebFileUploadButton.pkg
+Use cWebDragDropFileHelper.pkg
+
+Object oSubirFiles is a cWebView
+    Set psCaption to "Subir Archivos PDF"
+    Set piColumnCount to 12
+    Set pbShowCaption to True
+    Set piMaxWidth to 1024
+
+    // Función auxiliar para validar que el archivo sea PDF
+    Function EsArchivoPDF String sFileName Returns Boolean
+        String sExt
+        Move (Lowercase(Trim(sFileName))) to sExt
+        If (Right(sExt, 4) = ".pdf") Begin
+            Function_Return True
+        End
+        Function_Return False
+    End_Function
+
+    // Función auxiliar para obtener la ruta física de la carpeta destino
+    Function RutaCarpetaDestino String sCarpeta Returns String
+        String sPath
+        Get psHome of (phoWorkspace(ghoApplication)) to sPath
+        If (Right(sPath, 1) <> "\") Begin
+            Move (sPath + "\") to sPath
+        End
+        Function_Return (sPath + sCarpeta + "\")
+    End_Function
+
+    Object oWebMainPanel is a cWebPanel
+        Set piColumnCount to 12
+
+        // ==========================================
+        // 1. BOTÓN DE SUBIDA -> CARPETA "blanco"
+        // ==========================================
+        Object oBtnSubirBlanco is a cWebFileUploadButton
+            Set piColumnSpan to 6
+            Set psCaption to "Subir PDF a Blanco"
+            Set psAccept to ".pdf"
+            Set pbMultiFile to True
+
+            Procedure OnFileUpload String sFileName String sTempFile
+                Boolean bEsPDF
+                String sDestPath sFinalFile
+
+                Get EsArchivoPDF sFileName to bEsPDF
+                If (not(bEsPDF)) Begin
+                    Send ShowInfoBox "Solo se permiten archivos en formato .PDF" "Archivo no válido"
+                    Procedure_Return
+                End
+
+                Get RutaCarpetaDestino "blanco" to sDestPath
+                Move (sDestPath + sFileName) to sFinalFile
+
+                CopyFile sTempFile to sFinalFile
+                EraseFile sTempFile
+                Send ShowInfoBox ("Archivo guardado en Blanco: " + sFileName) "Subida completada"
+            End_Procedure
+        End_Object
+
+        // ==========================================
+        // 2. DRAG & DROP -> CARPETA "blanco"
+        // ==========================================
+        Object oDropBlanco is a cWebGroup
+            Set piColumnSpan to 6
+            Set piColumnIndex to 0
+            Set psCaption to "Zona Blanco (Arrastrar PDF)"
+            Set piHeight to 180
+
+            Object oLblBlanco is a cWebLabel
+                Set psCaption to "Arrastra aquí tus archivos .PDF para guardarlos en la carpeta 'blanco'"
+                Set piColumnSpan to 12
+                Set peAlign to alignCenter
+            End_Object
+
+            Object oDragDropBlanco is a cWebDragDropFileHelper
+                Set psAccept to ".pdf"
+                Set pbMultiFile to True
+
+                Procedure OnFileUpload String sFileName String sTempFile
+                    Boolean bEsPDF
+                    String sDestPath sFinalFile
+
+                    Get EsArchivoPDF sFileName to bEsPDF
+                    If (not(bEsPDF)) Begin
+                        Send ShowInfoBox "Solo se permiten archivos en formato .PDF" "Archivo no válido"
+                        Procedure_Return
+                    End
+
+                    Get RutaCarpetaDestino "blanco" to sDestPath
+                    Move (sDestPath + sFileName) to sFinalFile
+
+                    CopyFile sTempFile to sFinalFile
+                    EraseFile sTempFile
+                    Send ShowInfoBox ("PDF arrastrado a Blanco: " + sFileName) "Subida completada"
+                End_Procedure
+            End_Object
+        End_Object
+
+        // ==========================================
+        // 3. DRAG & DROP -> CARPETA "negro"
+        // ==========================================
+        Object oDropNegro is a cWebGroup
+            Set piColumnSpan to 6
+            Set piColumnIndex to 6
+            Set psCaption to "Zona Negro (Arrastrar PDF)"
+            Set piHeight to 180
+
+            Object oLblNegro is a cWebLabel
+                Set psCaption to "Arrastra aquí tus archivos .PDF para guardarlos en la carpeta 'negro'"
+                Set piColumnSpan to 12
+                Set peAlign to alignCenter
+            End_Object
+
+            Object oDragDropNegro is a cWebDragDropFileHelper
+                Set psAccept to ".pdf"
+                Set pbMultiFile to True
+
+                Procedure OnFileUpload String sFileName String sTempFile
+                    Boolean bEsPDF
+                    String sDestPath sFinalFile
+
+                    Get EsArchivoPDF sFileName to bEsPDF
+                    If (not(bEsPDF)) Begin
+                        Send ShowInfoBox "Solo se permiten archivos en formato .PDF" "Archivo no válido"
+                        Procedure_Return
+                    End
+
+                    Get RutaCarpetaDestino "negro" to sDestPath
+                    Move (sDestPath + sFileName) to sFinalFile
+
+                    CopyFile sTempFile to sFinalFile
+                    EraseFile sTempFile
+                    Send ShowInfoBox ("PDF arrastrado a Negro: " + sFileName) "Subida completada"
+                End_Procedure
+            End_Object
+        End_Object
+
+    End_Object
+
+End_Object
