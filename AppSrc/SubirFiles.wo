@@ -1,6 +1,6 @@
-﻿// C:\DataFlex Projects\FutbolWebApp\AppSrc\SubirFiles.wo
-// SubirFiles
+﻿/ C:\DataFlex Projects\FutbolWebApp\AppSrc\SubirFiles.wo
 
+// Paquetes de vista, contenedores y controles de subida/arrastre web
 Use cWebView.pkg
 Use cWebPanel.pkg
 Use cWebGroup.pkg
@@ -8,23 +8,54 @@ Use cWebLabel.pkg
 Use cWebFileUploadButton.pkg
 Use cWebDragDropFileHelper.pkg
 
+// Vista web para subir y arrastrar archivos PDF hacia las carpetas 'blanco' o 'negro'
 Object oSubirFiles is a cWebView
     Set psCaption to "Subir Archivos PDF"
     Set piColumnCount to 12
     Set pbShowCaption to True
     Set piMaxWidth to 1024
 
-    // Función auxiliar para validar que el archivo sea PDF
+    // Ajusta este tope si necesitas PDFs mayores de ~1 MB
+    Define C_MaxBytesPDF for 1000000
+
+    // Comprueba si el nombre de archivo termina en .pdf (sin distinguir mayúsculas)
     Function EsArchivoPDF String sFileName Returns Boolean
         String sExt
         Move (Lowercase(Trim(sFileName))) to sExt
-        If (Right(sExt, 4) = ".pdf") Begin
-            Function_Return True
-        End
-        Function_Return False
+        Function_Return (Right(sExt, 4) = ".pdf")
     End_Function
 
-    // Función auxiliar para obtener la ruta física de la carpeta destino
+    // Normaliza el nombre base sin extensión para evitar caracteres problemáticos o rutas largas
+    Function LimpiarNombreBase String sFileName Returns String
+        String sBase sOut sChar
+        Integer iLen iPos
+
+        Move (Trim(sFileName)) to sBase
+        If (Length(sBase) > 4) Begin
+            If (Lowercase(Right(sBase, 4)) = ".pdf") Begin
+                Move (Left(sBase, Length(sBase) - 4)) to sBase
+            End
+        End
+
+        Move "" to sOut
+        Move (Length(sBase)) to iLen
+        For iPos from 1 to iLen
+            Move (Mid(sBase, 1, iPos)) to sChar
+            // Conserva caracteres alfanuméricos, guion y guion bajo; sustituye el resto por '_'
+            If (sChar matches "[A-Za-z0-9_-]") Begin
+                Move (sOut + sChar) to sOut
+            End
+            Else Begin
+                Move (sOut + "_") to sOut
+            End
+        Loop
+
+        If (sOut = "") Move "documento" to sOut
+        If (Length(sOut) > 80) Move (Left(sOut, 80)) to sOut
+        Function_Return sOut
+    End_Function
+
+    // Resuelve la ruta absoluta de una subcarpeta dentro de psHome del workspace
     Function RutaCarpetaDestino String sCarpeta Returns String
         String sPath
         Get psHome of (phoWorkspace(ghoApplication)) to sPath
@@ -34,40 +65,162 @@ Object oSubirFiles is a cWebView
         Function_Return (sPath + sCarpeta + "\")
     End_Function
 
+    // Calcula el tamaño real del archivo leyendo en bloques binarios de 64 KB
+    Function ObtenerTamanoArchivo String sRuta Returns BigInt
+        Integer iCh
+        BigInt biSize
+        UChar[] ucaChunk
+
+        Move 0 to biSize
+        Move (Seq_New_Channel()) to iCh
+        If (iCh < 0) Function_Return 0
+
+        Direct_Input channel iCh ("binary:" + sRuta)
+        If (not(SeqEof)) Begin
+            Repeat
+                Read_Block channel iCh ucaChunk 65536
+                Move (biSize + SizeOfArray(ucaChunk)) to biSize
+            Until (SeqEof or (SizeOfArray(ucaChunk) = 0))
+        End
+        Close_Input channel iCh
+        Send Seq_Release_Channel iCh
+        Function_Return biSize
+    End_Function
+
+    // Añade una línea de auditoría en AppSrc\subir_debug.log con el resultado del intento
+    Procedure EscribirLogSubida String sOrigen String sFileName String sTempFile String sFinalFile String sEstado
+        String sLogPath
+        Integer iCh
+        Get RutaCarpetaDestino "AppSrc" to sLogPath
+        Move (sLogPath + "subir_debug.log") to sLogPath
+        Move (Seq_New_Channel()) to iCh
+        If (iCh >= 0) Begin
+            Append_Output channel iCh sLogPath
+            Writeln channel iCh (String(CurrentDateTime()) + " | " + sOrigen + " | " + sEstado + " | name=" + sFileName + " | temp=" + sTempFile + " | dest=" + sFinalFile)
+            Close_Output channel iCh
+            Send Seq_Release_Channel iCh
+        End
+    End_Procedure
+
+    // Copia el archivo temporal al destino en modo binario para preservar el PDF íntegro
+    Function CopiarArchivoBinario String sOrigen String sDestino Returns Boolean
+        Integer iIn iOut iBytesLeidos
+        UChar[] ucaBuffer
+        Boolean bOk
+
+        Move False to bOk
+        Move (Seq_New_Channel()) to iIn
+        Move (Seq_New_Channel()) to iOut
+        If (iIn < 0 or iOut < 0) Begin
+            If (iIn >= 0) Send Seq_Release_Channel iIn
+            If (iOut >= 0) Send Seq_Release_Channel iOut
+            Function_Return False
+        End
+
+        Direct_Input channel iIn ("binary:" + sOrigen)
+        If (SeqEof) Begin
+            Close_Input channel iIn
+            Send Seq_Release_Channel iIn
+            Send Seq_Release_Channel iOut
+            Function_Return False
+        End
+
+        Direct_Output channel iOut ("binary:" + sDestino)
+        Repeat
+            Read_Block channel iIn ucaBuffer -1
+            Move (SizeOfArray(ucaBuffer)) to iBytesLeidos
+            If (iBytesLeidos > 0) Begin
+                Write channel iOut ucaBuffer
+            End
+        Until (iBytesLeidos <= 0)
+
+        Close_Input channel iIn
+        Close_Output channel iOut
+        Send Seq_Release_Channel iIn
+        Send Seq_Release_Channel iOut
+
+        File_Exist sDestino bOk
+        Function_Return bOk
+    End_Function
+
+    // Valida extensión, carpeta, temporal y tamaño; guarda con marca temporal y limpia el temporal
+    Procedure GuardarPDFEnCarpeta String sOrigen String sCarpeta String sFileName String sTempFile
+        Boolean bEsPDF bExiste bCopiado
+        BigInt biBytes
+        String sDestPath sBase sStamp sFinalFile sCarpetaSinBarra
+
+        If (not(EsArchivoPDF(Self, sFileName))) Begin
+            Send EscribirLogSubida sOrigen sFileName sTempFile "" "RECHAZADO_NO_PDF"
+            Procedure_Return
+        End
+
+        // Crea la carpeta destino si todavía no existe en disco
+        Get RutaCarpetaDestino sCarpeta to sDestPath
+        Move (Left(sDestPath, Length(sDestPath) - 1)) to sCarpetaSinBarra
+        File_Exist sCarpetaSinBarra bExiste
+        If (not(bExiste)) Begin
+            Make_Directory sCarpetaSinBarra
+        End
+
+        File_Exist sTempFile bExiste
+        If (not(bExiste)) Begin
+            Send EscribirLogSubida sOrigen sFileName sTempFile "" "SIN_TEMP_FILE"
+            Procedure_Return
+        End
+
+        Get ObtenerTamanoArchivo sTempFile to biBytes
+        If (biBytes <= 0 or biBytes > C_MaxBytesPDF) Begin
+            Send EscribirLogSubida sOrigen sFileName sTempFile "" "TAMANO_INVALIDO"
+            Procedure_Return
+        End
+
+        // Genera un nombre único con marca de tiempo para evitar sobrescribir subidas previas
+        Get LimpiarNombreBase sFileName to sBase
+        Move (Replace(":", Replace(" ", "_", String(CurrentDateTime())), "")) to sStamp
+        Move (sDestPath + sBase + "_" + sStamp + ".pdf") to sFinalFile
+
+        Get CopiarArchivoBinario sTempFile sFinalFile to bCopiado
+        If (bCopiado) Begin
+            EraseFile sTempFile
+            Send EscribirLogSubida sOrigen sFileName sTempFile sFinalFile "OK"
+        End
+        Else Begin
+            Send EscribirLogSubida sOrigen sFileName sTempFile sFinalFile "ERROR_COPY"
+        End
+    End_Procedure
+
+    // Contenedor principal de la vista organizado en dos filas para evitar solapamientos
     Object oWebMainPanel is a cWebPanel
         Set piColumnCount to 12
 
-        // ==========================================
-        // 1. BOTÓN DE SUBIDA -> CARPETA "blanco"
-        // ==========================================
+        // Fila 1: controles de subida separados de las zonas de arrastre
         Object oBtnSubirBlanco is a cWebFileUploadButton
             Set piColumnSpan to 6
+            Set piColumnIndex to 0
             Set psCaption to "Subir PDF a Blanco"
-            Set psAccept to ".pdf"
-            Set pbMultiFile to True
+            Set psAccept to ".pdf,application/pdf"
+            Set pbMultiFile to False
 
+            // Delega la subida del botón hacia la carpeta 'blanco'
             Procedure OnFileUpload String sFileName String sTempFile
-                Boolean bEsPDF
-                String sDestPath sFinalFile
-
-                Get EsArchivoPDF sFileName to bEsPDF
-                If (not(bEsPDF)) Begin
-                    Send ShowInfoBox "Solo se permiten archivos en formato .PDF" "Archivo no válido"
-                    Procedure_Return
-                End
-
-                Get RutaCarpetaDestino "blanco" to sDestPath
-                Move (sDestPath + sFileName) to sFinalFile
-
-                CopyFile sTempFile to sFinalFile
-                EraseFile sTempFile
-                Send ShowInfoBox ("Archivo guardado en Blanco: " + sFileName) "Subida completada"
+                Send GuardarPDFEnCarpeta "BtnBlanco" "blanco" sFileName sTempFile
             End_Procedure
         End_Object
 
-        // ==========================================
-        // 2. DRAG & DROP -> CARPETA "blanco"
-        // ==========================================
+        Object oBtnSubirNegro is a cWebFileUploadButton
+            Set piColumnSpan to 6
+            Set piColumnIndex to 6
+            Set psCaption to "Subir PDF a Negro"
+            Set psAccept to ".pdf,application/pdf"
+            Set pbMultiFile to False
+
+            // Delega la subida del botón hacia la carpeta 'negro'
+            Procedure OnFileUpload String sFileName String sTempFile
+                Send GuardarPDFEnCarpeta "BtnNegro" "negro" sFileName sTempFile
+            End_Procedure
+        End_Object
+
+        // Fila 2: zonas de arrastre en su propio bloque
         Object oDropBlanco is a cWebGroup
             Set piColumnSpan to 6
             Set piColumnIndex to 0
@@ -82,31 +235,15 @@ Object oSubirFiles is a cWebView
 
             Object oDragDropBlanco is a cWebDragDropFileHelper
                 Set psAccept to ".pdf"
-                Set pbMultiFile to True
+                Set pbMultiFile to False
 
+                // Delega los PDFs soltados en la zona hacia la carpeta 'blanco'
                 Procedure OnFileUpload String sFileName String sTempFile
-                    Boolean bEsPDF
-                    String sDestPath sFinalFile
-
-                    Get EsArchivoPDF sFileName to bEsPDF
-                    If (not(bEsPDF)) Begin
-                        Send ShowInfoBox "Solo se permiten archivos en formato .PDF" "Archivo no válido"
-                        Procedure_Return
-                    End
-
-                    Get RutaCarpetaDestino "blanco" to sDestPath
-                    Move (sDestPath + sFileName) to sFinalFile
-
-                    CopyFile sTempFile to sFinalFile
-                    EraseFile sTempFile
-                    Send ShowInfoBox ("PDF arrastrado a Blanco: " + sFileName) "Subida completada"
+                    Send GuardarPDFEnCarpeta "DropBlanco" "blanco" sFileName sTempFile
                 End_Procedure
             End_Object
         End_Object
 
-        // ==========================================
-        // 3. DRAG & DROP -> CARPETA "negro"
-        // ==========================================
         Object oDropNegro is a cWebGroup
             Set piColumnSpan to 6
             Set piColumnIndex to 6
@@ -121,28 +258,13 @@ Object oSubirFiles is a cWebView
 
             Object oDragDropNegro is a cWebDragDropFileHelper
                 Set psAccept to ".pdf"
-                Set pbMultiFile to True
+                Set pbMultiFile to False
 
+                // Delega los PDFs soltados en la zona hacia la carpeta 'negro'
                 Procedure OnFileUpload String sFileName String sTempFile
-                    Boolean bEsPDF
-                    String sDestPath sFinalFile
-
-                    Get EsArchivoPDF sFileName to bEsPDF
-                    If (not(bEsPDF)) Begin
-                        Send ShowInfoBox "Solo se permiten archivos en formato .PDF" "Archivo no válido"
-                        Procedure_Return
-                    End
-
-                    Get RutaCarpetaDestino "negro" to sDestPath
-                    Move (sDestPath + sFileName) to sFinalFile
-
-                    CopyFile sTempFile to sFinalFile
-                    EraseFile sTempFile
-                    Send ShowInfoBox ("PDF arrastrado a Negro: " + sFileName) "Subida completada"
+                    Send GuardarPDFEnCarpeta "DropNegro" "negro" sFileName sTempFile
                 End_Procedure
             End_Object
         End_Object
-
     End_Object
-
 End_Object
